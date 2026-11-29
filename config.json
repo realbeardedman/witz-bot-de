@@ -185,5 +185,7 @@
   "music_volume": 0.35,
   "upload_mode": "resumable",
   "graph_host": "graph.facebook.com",
-  "graph_api_version": "v25.0"
+  "graph_api_version": "v25.0",
+  "weekly_style": "cards",
+  "weekly_slot": 11
 }

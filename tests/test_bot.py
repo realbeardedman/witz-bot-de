@@ -153,6 +153,15 @@ class BotTests(unittest.TestCase):
         self.assertLess(len(msg), 220)
 
 
+class CardTests(unittest.TestCase):
+    def test_long_card_renders(self):
+        j = {"setup": "„" + "Sehr langes erfundenes Zitat " * 6 + "“", "punchline": "– Baron Münchhausen, auf der Kanonenkugel",
+             "headline": "Eine ziemlich lange Schlagzeile über Rabatte, Behörden und künstliche Intelligenz " * 2,
+             "source": "Testzeitung"}
+        img = bot.card_quote(12, j)
+        self.assertEqual(img.size, (bot.SW, bot.SH))
+
+
 class SendTargetTests(unittest.TestCase):
     def test_double_prefix_removed(self):
         self.assertEqual(bot.send_target("Schick das jemandem, der nur noch Pakete öffnet."),

@@ -8,6 +8,8 @@ on:
       timezone: Europe/Berlin
     - cron: "17 19 * * *"   # 19:17 Uhr Berlin
       timezone: Europe/Berlin
+    - cron: "17 11 * * 0"   # sonntags 11:17 Uhr Berlin: Wochen-Karussell (Zitatkarten)
+      timezone: Europe/Berlin
   workflow_dispatch:
     inputs:
       modus:
@@ -41,7 +43,7 @@ env:
   IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
   IG_EXPECTED_USERNAME: ${{ vars.IG_EXPECTED_USERNAME }}
   SCHEDULE: ${{ github.event.schedule }}
-  MODUS: ${{ github.event_name == 'schedule' && 'posten' || inputs.modus }}
+  MODUS: ${{ github.event_name == 'schedule' && (github.event.schedule == '17 11 * * 0' && 'wochenrueckblick' || 'posten') || inputs.modus }}
 
 jobs:
   run:

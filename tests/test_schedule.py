@@ -45,5 +45,22 @@ class ScheduleTests(unittest.TestCase):
         self.assertTrue(sp.decide("", dt.datetime.now(UTC), CFG, [{"posted": dt.datetime.now(UTC).isoformat()}])[0])
 
 
+class WeeklyScheduleTests(unittest.TestCase):
+    CFG = {"slots": {"morning": 7, "evening": 19}, "weekly_slot": 11, "posting_mode": "test"}
+
+    def test_weekly_only_on_sunday(self):
+        sunday = dt.datetime(2026, 11, 29, 10, 20, tzinfo=dt.timezone.utc)
+        monday = dt.datetime(2026, 11, 30, 10, 20, tzinfo=dt.timezone.utc)
+        self.assertTrue(sp.decide("17 11 * * 0", sunday, self.CFG, [])[0])
+        self.assertFalse(sp.decide("17 11 * * 0", monday, self.CFG, [])[0])
+
+    def test_weekly_once_and_does_not_block_reel(self):
+        sunday = dt.datetime(2026, 11, 29, 10, 20, tzinfo=dt.timezone.utc)
+        state = [{"kind": "carousel", "posted": "2026-11-29T10:20+00:00"}]
+        self.assertFalse(sp.decide("17 11 * * 0", sunday, self.CFG, state)[0])
+        evening = dt.datetime(2026, 11, 29, 18, 20, tzinfo=dt.timezone.utc)
+        self.assertTrue(sp.decide("17 19 * * *", evening, self.CFG, state)[0])
+
+
 if __name__ == "__main__":
     unittest.main()

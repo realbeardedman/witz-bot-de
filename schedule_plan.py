@@ -40,8 +40,10 @@ def wanted_slot(day, mode):
     return "morning" if day.toordinal() % 2 == 0 else "evening"
 
 
-def posted_on(state, day):
+def posted_on(state, day, kind="reel"):
     for entry in state:
+        if entry.get("kind", "reel") != kind:
+            continue
         stamp = entry.get("posted")
         if stamp and dt.datetime.fromisoformat(stamp).astimezone(BERLIN).date() == day:
             return True
@@ -53,6 +55,13 @@ def decide(schedule, now, cfg, state):
     if not schedule:
         return True, "manuell gestartet"
     day = now.astimezone(BERLIN).date()
+    weekly_hour = cfg.get("weekly_slot")
+    if weekly_hour is not None and int(schedule.split()[1]) == int(weekly_hour):
+        if day.weekday() != 6:
+            return False, "das Wochen-Karussell erscheint nur sonntags"
+        if posted_on(state, day, kind="carousel"):
+            return False, f"am {day:%d.%m.%Y} gab es bereits ein Wochen-Karussell"
+        return True, f"Wochen-Karussell am {day:%d.%m.%Y}"
     slot = scheduled_slot(schedule, cfg.get("slots", {"morning": 7, "evening": 19}))
     if slot is None:
         return False, f"Cron '{schedule}' gehört zu keinem Zeitfenster"

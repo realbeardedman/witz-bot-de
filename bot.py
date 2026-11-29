@@ -59,6 +59,15 @@ TEXTS = {
                           "Welcher ist dein Favorit? Schreib die Nummer in die Kommentare.\n"
                           "📩 Schick das jemandem, der diese Woche ein Lachen verdient hat.",
         "date": "%d.%m.",
+        "card_label": "FALSCH ZITIERT · {n:03d}", "card_footer": "Satire · Falsche Zuschreibung",
+        "card_headline": "ZUR SCHLAGZEILE", "card_week_label": "DIE WOCHE",
+        "card_week_title": "Falsch zitiert.", "card_week_sub": "{n} erfundene Zitate zu echten Nachrichten. {period}",
+        "card_end_title": "Welches war dein Favorit?",
+        "card_end_sub": "Schreib die Nummer in die Kommentare. Jeden Tag ein neues falsches Zitat: {handle}",
+        "card_caption": "Die Woche in falschen Zitaten.\n\nDie echten Schlagzeilen dazu:\n{lines}\n\n"
+                        "Welches war dein Favorit? Schreib die Nummer in die Kommentare.\n"
+                        "📩 Schick das jemandem, der diese Woche zu viel geglaubt hat.\n\n"
+                        "Satire. Alle Zitate sind frei erfunden – im Zweifel war es Goethe.",
     },
     "en": {
         "label": "TODAY'S HEADLINE", "source": "Source", "loading": "Who said it?", "send": "Send this to",
@@ -665,6 +674,83 @@ def slide_end():
     return img
 
 
+# ------------------------------------------------------------- Zitatkarten (Papier-Look)
+
+def card_colors():
+    C = {"paper": "#F3EEE5", "ink": "#13213C", "muted": "#7A7468", "line": "#D9D1C3", "accent": "#C9A24B"}
+    C.update(CFG.get("card_design", {}))
+    return C
+
+
+def card_base(top_left):
+    C = card_colors()
+    img = Image.new("RGB", (SW, SH), C["paper"])
+    d = ImageDraw.Draw(img)
+    small = font(FONT_SEMI, 32)
+    d.rectangle((CX, 104, CX + 8, 142), fill=C["accent"])
+    d.text((CX + 26, 104), top_left, font=small, fill=C["muted"])
+    mark = CFG.get("brand", CFG["handle"]).upper() + ("." if not CFG.get("brand", "").endswith(".") else "")
+    d.text((SW - CX - small.getlength(mark), 104), mark, font=small, fill=C["ink"])
+    foot = font(FONT_SEMI, 30)
+    d.text((CX, SH - 100), T_["card_footer"], font=foot, fill=C["muted"])
+    d.text((SW - CX - foot.getlength(CFG["handle"]), SH - 100), CFG["handle"], font=foot, fill=C["muted"])
+    return img, d, C
+
+
+def card_quote(number, j, scale=1.0):
+    img, d, C = card_base(T_["card_label"].format(n=number))
+    # Schlagzeile unten, oberhalb der Fußzeile
+    hf = font(FONT_SEMI, 34)
+    hl = wrap(j["headline"], hf, TEXT_W)[:3]
+    lf = font(FONT_SEMI, 28)
+    src = f"{T_['source']}: {j.get('source', '')}"
+    head_h = lh(lf) + 14 + lh(hf) * len(hl) + 12 + lh(lf)
+    head_top = SH - 150 - head_h
+    d.line((CX, head_top - 40, SW - CX, head_top - 40), fill=C["line"], width=3)
+    d.text((CX, head_top), T_["card_headline"], font=lf, fill=C["muted"])
+    y = draw_text(d, hl, hf, head_top + lh(lf) + 14, C["ink"], x=CX)
+    d.text((CX, y + 12), src, font=lf, fill=C["muted"])
+    # Zitat und Urheber im freien Raum darüber
+    top, bottom = 230, head_top - 90
+    qf, ql = fit(j["setup"], FONT_BOLD, int(86 * scale), int(46 * scale), TEXT_W, 8)
+    pf, pl = fit(j["punchline"], FONT_SEMI, int(48 * scale), int(34 * scale), TEXT_W, 2)
+    block = lh(qf) * len(ql) + 44 + lh(pf) * len(pl)
+    if top + block > bottom and scale > 0.6:
+        return card_quote(number, j, scale - 0.08)
+    y = top + max(0, (bottom - top - block) // 2)
+    y = draw_text(d, ql, qf, y, C["ink"], x=CX)
+    draw_text(d, pl, pf, y + 44, C["muted"], x=CX)
+    return img
+
+
+def card_cover(n, period):
+    img, d, C = card_base(T_["card_week_label"])
+    tf, tl = fit(T_["card_week_title"], FONT_BLACK, 150, 96, TEXT_W, 3)
+    y = draw_text(d, tl, tf, 360, C["ink"], x=CX)
+    sf, sl = fit(T_["card_week_sub"].format(n=n, period=period), FONT_SEMI, 50, 36, TEXT_W, 3)
+    y = draw_text(d, sl, sf, y + 40, C["muted"], x=CX)
+    d.text((CX, SH - 260), T_["swipe"], font=font(FONT_BOLD, 46), fill=C["ink"])
+    return img
+
+
+def card_end():
+    img, d, C = card_base(T_["end_label"])
+    tf, tl = fit(T_["card_end_title"], FONT_BLACK, 120, 80, TEXT_W, 3)
+    y = draw_text(d, tl, tf, 380, C["ink"], x=CX)
+    sf, sl = fit(T_["card_end_sub"].format(handle=CFG["handle"]), FONT_SEMI, 48, 34, TEXT_W, 4)
+    draw_text(d, sl, sf, y + 40, C["muted"], x=CX)
+    return img
+
+
+def quote_number(entry, state):
+    """Laufende Nummer eines veröffentlichten Zitats (001, 002, …)."""
+    reels = [p for p in state if p.get("kind", "reel") == "reel" and p.get("media_id")]
+    for i, p in enumerate(reels, 1):
+        if p.get("media_id") == entry.get("media_id"):
+            return i
+    return len(reels) + 1
+
+
 # ------------------------------------------------------------------ Prepare
 
 def caption(c, topic):
@@ -1030,24 +1116,30 @@ def weekly(dry=False):
         print(f"Nur {len(reels)} Witze in den letzten 7 Tagen, kein Wochen-Karussell.")
         return
 
-    if not dry:  # nach echter Resonanz sortieren: Kommentare zählen dreifach
-        base, _, headers = ig()
-        for p in reels:
-            try:
-                m = requests.get(f"{base}/{p['media_id']}", headers=headers,
-                                 params={"fields": "like_count,comments_count"}, timeout=60).json()
-                p["_rank"] = m.get("like_count", 0) + 3 * m.get("comments_count", 0)
-            except requests.RequestException:
-                p["_rank"] = 0
-    for p in reels:
-        p.setdefault("_rank", 0)
-    top = sorted(reels, key=lambda p: (p["_rank"], p.get("score") or 0), reverse=True)[:5]
-    n = len(top)
-
     period = f"{(now - dt.timedelta(days=6)).strftime(T_['date'])} – {now.strftime(T_['date'])}"
-    slides = [slide_cover(n, period)]
-    slides += [slide_joke(rank, top[rank - 1]) for rank in range(n, 0, -1)]   # Countdown bis Platz 1
-    slides.append(slide_end())
+    if CFG.get("weekly_style") == "cards":
+        state = load_state()
+        top = sorted(reels, key=lambda p: p.get("posted") or p["date"])[-7:]   # chronologisch, max. 7
+        n = len(top)
+        nums = [quote_number(p, state) for p in top]
+        slides = [card_cover(n, period)] + [card_quote(k, p) for k, p in zip(nums, top)] + [card_end()]
+    else:
+        if not dry:  # nach echter Resonanz sortieren: Kommentare zählen dreifach
+            base, _, headers = ig()
+            for p in reels:
+                try:
+                    m = requests.get(f"{base}/{p['media_id']}", headers=headers,
+                                     params={"fields": "like_count,comments_count"}, timeout=60).json()
+                    p["_rank"] = m.get("like_count", 0) + 3 * m.get("comments_count", 0)
+                except requests.RequestException:
+                    p["_rank"] = 0
+        for p in reels:
+            p.setdefault("_rank", 0)
+        top = sorted(reels, key=lambda p: (p["_rank"], p.get("score") or 0), reverse=True)[:5]
+        n = len(top)
+        slides = [slide_cover(n, period)]
+        slides += [slide_joke(rank, top[rank - 1]) for rank in range(n, 0, -1)]   # Countdown bis Platz 1
+        slides.append(slide_end())
 
     OUT.mkdir(exist_ok=True)
     stamp = now.strftime("%Y-%m-%d")
@@ -1059,7 +1151,11 @@ def weekly(dry=False):
         paths.append(path)
 
     tags = " ".join(CFG.get("weekly_hashtags", CFG["always_hashtags"])[:5])
-    cap = f"{T_['weekly_caption'].format(n=n)}\n\n{tags}"
+    if CFG.get("weekly_style") == "cards":
+        lines = "\n".join(f"{k:03d} {p['headline']} ({p.get('source', '')})" for k, p in zip(nums, top))
+        cap = f"{T_['card_caption'].format(lines=lines)}\n\n{tags}"[:2200]
+    else:
+        cap = f"{T_['weekly_caption'].format(n=n)}\n\n{tags}"
     print(cap)
     if dry:
         print(f"\n{len(paths)} Folien in out/ gerendert (Testlauf, nichts gepostet).")
@@ -1077,6 +1173,7 @@ def weekly(dry=False):
     media_id = publish_container(container)
     state = load_state()
     state.append({"kind": "carousel", "date": stamp, "media_id": media_id,
+                  "posted": dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"),
                   "items": [p["media_id"] for p in top]})
     save_json(STATE_FILE, state)
     print(f"Wochen-Karussell veröffentlicht, Media-ID {media_id}")
