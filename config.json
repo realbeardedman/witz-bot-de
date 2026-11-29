@@ -187,5 +187,7 @@
   "graph_host": "graph.facebook.com",
   "graph_api_version": "v25.0",
   "weekly_style": "cards",
-  "weekly_slot": 11
+  "weekly_slot": 11,
+  "fallback_min_score": 9,
+  "review_model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 }

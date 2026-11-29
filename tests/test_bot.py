@@ -162,6 +162,46 @@ class CardTests(unittest.TestCase):
         self.assertEqual(img.size, (bot.SW, bot.SH))
 
 
+class FallbackTests(unittest.TestCase):
+    def setUp(self):
+        self.saved = (bot.GEMINI_DOWN, bot.GEMINI_RETRIED, bot.USED_FALLBACK, bot.GEMINI_PAUSE)
+        bot.GEMINI_DOWN = bot.GEMINI_RETRIED = bot.USED_FALLBACK = False
+        bot.GEMINI_PAUSE = 0
+
+    def tearDown(self):
+        bot.GEMINI_DOWN, bot.GEMINI_RETRIED, bot.USED_FALLBACK, bot.GEMINI_PAUSE = self.saved
+
+    def test_gemini_second_round_before_cloudflare(self):
+        calls = []
+        def fake_round(key, system, user):
+            calls.append(1)
+            return None if len(calls) == 1 else {"ok": True}
+        with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "x"}), \
+             mock.patch.object(bot, "gemini_round", fake_round), \
+             mock.patch.object(bot, "cf_run") as cf:
+            self.assertEqual(bot.llm("s", "u"), {"ok": True})
+        self.assertEqual(len(calls), 2)
+        cf.assert_not_called()
+        self.assertFalse(bot.USED_FALLBACK)
+
+    def test_cloudflare_marks_fallback(self):
+        with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "x"}), \
+             mock.patch.object(bot, "gemini_round", return_value=None), \
+             mock.patch.object(bot, "cf_run", return_value=({"ok": True}, None)):
+            bot.llm("s", "u")
+        self.assertTrue(bot.USED_FALLBACK)
+
+    def test_strict_review_needs_nine(self):
+        art = {"title": "Schlagzeile", "source": "Quelle"}
+        fin = {"setup": "Zitat", "punchline": "Sokrates"}
+        with mock.patch.object(bot, "cf_run", return_value=({"score": 8, "reason": "schief"}, None)):
+            self.assertFalse(bot.strict_review(art, fin)[0])
+        with mock.patch.object(bot, "cf_run", return_value=({"score": 9, "reason": "gut"}, None)):
+            self.assertTrue(bot.strict_review(art, fin)[0])
+        with mock.patch.object(bot, "cf_run", return_value=(None, "Fehler")):
+            self.assertFalse(bot.strict_review(art, fin)[0])
+
+
 class SendTargetTests(unittest.TestCase):
     def test_double_prefix_removed(self):
         self.assertEqual(bot.send_target("Schick das jemandem, der nur noch Pakete öffnet."),
