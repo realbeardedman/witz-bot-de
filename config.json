@@ -286,5 +286,30 @@
     2,
     4
   ],
-  "posts_per_week": 3
+  "posts_per_week": 3,
+  "judge_models": [
+    "@cf/openai/gpt-oss-120b",
+    "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+  ],
+  "overused_speakers": [
+    "sisyphos",
+    "midas",
+    "mephisto",
+    "kassandra",
+    "ikarus",
+    "odysseus",
+    "charon",
+    "frankenstein",
+    "krösus",
+    "pandora",
+    "kronos",
+    "moses"
+  ],
+  "running_gag": {
+    "tokens": [
+      "goethe"
+    ],
+    "every": 6,
+    "hint": "Running Gag des Kanals: Schreibe heute zusätzlich 3 bis 4 Kandidaten mit Johann Wolfgang von Goethe als Urheber – aber nur, wenn ein Satz wirklich durch Goethes Leben oder Werk (Faust, Zauberlehrling, Werther, Erlkönig, Weimar, Italienreise, Farbenlehre, \"Mehr Licht!\") eine zweite Bedeutung bekommt. Urheber dann einfach \"Johann Wolfgang von Goethe\"."
+  }
 }

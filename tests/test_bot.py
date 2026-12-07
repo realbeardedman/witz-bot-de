@@ -67,7 +67,8 @@ class BotTests(unittest.TestCase):
             if "spontan" in system:
                 return {"guesses": [{"n": 1, "names": ["Kafka", "Beamter", "Goethe"]}]}
             return {"ratings": [{"n": 1, "fact": "969 Jahre", "known": True, "twist": True, "spoiler": False,
-                                 "safe": True, "funny": funny}], "best": 1, "hook": "Rate mal, wer das gesagt hat",
+                                 "safe": True, "funny": funny, "shareable": True, "specific": True,
+                                 "target": "Behörden"}], "best": 1, "hook": "Rate mal, wer das gesagt hat",
                     "send_to": "Jemandem, der Formulare liebt", "comment_question": "Ja oder nein?",
                     "teaser": "Endlich sagt es mal einer."}
         with mock.patch.object(bot, "llm", llm), \
@@ -226,3 +227,42 @@ class SendTargetTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LearningTests(unittest.TestCase):
+    def post(self, i, fmt="Schlagzeile", days_ago=5):
+        stamp = (bot.dt.datetime.now(bot.dt.timezone.utc) - bot.dt.timedelta(days=days_ago)).isoformat(timespec="minutes")
+        return {"kind": "reel", "media_id": str(i), "format": fmt, "posted": stamp,
+                "setup": f"„Zitat {i}“", "punchline": f"– Figur {i}"}
+
+    def test_examples_need_enough_new_posts(self):
+        with mock.patch.object(bot, "media_insights", lambda mid: {"views": 10}):
+            self.assertEqual(bot.performance_examples([self.post(i) for i in range(5)]), {})
+            old_style = [self.post(i, fmt="Zeitreisender") for i in range(10)]
+            self.assertEqual(bot.performance_examples(old_style), {})
+            fresh = [self.post(i, days_ago=0) for i in range(10)]
+            self.assertEqual(bot.performance_examples(fresh), {})
+
+    def test_shares_weigh_more_than_views(self):
+        stats = {"1": {"views": 200, "shares": 0}, "2": {"views": 50, "shares": 10}}
+        posts = [self.post(i) for i in range(1, 7)]
+        with mock.patch.object(bot, "media_insights", lambda mid: stats.get(mid, {"views": 5})):
+            ex = bot.performance_examples(posts)
+        self.assertEqual(ex["good"][0]["speaker"], "Figur 2")
+        self.assertEqual(ex["good"][1]["speaker"], "Figur 1")
+        self.assertEqual(ex["good"][0]["quote"], "Zitat 2")
+
+    def test_missing_permission_disables_learning(self):
+        with mock.patch.object(bot, "media_insights", lambda mid: None):
+            self.assertEqual(bot.performance_examples([self.post(i) for i in range(8)]), {})
+
+    def test_running_gag_after_five_posts_without_goethe(self):
+        reels = [{"kind": "reel", "punchline": f"– Figur {i}"} for i in range(5)]
+        hint, prefer = bot.running_gag(reels)
+        self.assertTrue(hint)
+        self.assertEqual(prefer, {"goethe"})
+        hint, prefer = bot.running_gag(reels[:2] + [{"kind": "reel", "punchline": "– Johann Wolfgang von Goethe"}])
+        self.assertEqual((hint, prefer), ("", set()))
+
+    def test_panel_has_three_judges(self):
+        self.assertEqual(len(bot.judge_panel()), 3)
