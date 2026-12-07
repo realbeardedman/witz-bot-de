@@ -42,6 +42,11 @@ def fake_feed(titles):
 
 class BotTests(unittest.TestCase):
     def setUp(self):
+        # keine echten Netzaufrufe in Tests: nur das (gefälschte) Hauptmodell bewertet, keine Instagram-Zahlen
+        for p in (mock.patch.object(bot, "judge_panel", lambda: [bot.llm]),
+                  mock.patch.object(bot, "performance_examples", lambda history: {})):
+            p.start()
+            self.addCleanup(p.stop)
         self.state = []
         patches = [
             mock.patch.object(bot, "load_state", lambda: list(self.state)),
