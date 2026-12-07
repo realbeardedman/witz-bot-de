@@ -8,10 +8,9 @@
   ],
   "label": "SATIRE / ERFUNDENES ZITAT",
   "publish_repo": "realbeardedman/witz-bot-de",
-  "posting_mode": "test",
+  "posting_mode": "weekly",
   "slots": {
-    "morning": 7,
-    "evening": 19
+    "daily": 17
   },
   "feed": {
     "hl": "de",
@@ -189,5 +188,103 @@
   "weekly_style": "cards",
   "weekly_slot": 11,
   "fallback_min_score": 9,
-  "review_model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+  "review_model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+  "evergreen": [
+    {
+      "title": "Montagmorgen im Büro",
+      "topic": "Arbeit & Büro"
+    },
+    {
+      "title": "Meetings, die auch eine E-Mail hätten sein können",
+      "topic": "Arbeit & Büro"
+    },
+    {
+      "title": "Der Chef sagt: Wir sind ein Team",
+      "topic": "Arbeit & Büro"
+    },
+    {
+      "title": "Homeoffice und Videokonferenzen",
+      "topic": "Arbeit & Büro"
+    },
+    {
+      "title": "Die Bahn ist mal wieder zu spät",
+      "topic": "Konsum & Alltag"
+    },
+    {
+      "title": "Dating-Apps",
+      "topic": "Konsum & Alltag"
+    },
+    {
+      "title": "Abos, die sich nicht kündigen lassen",
+      "topic": "Konsum & Alltag"
+    },
+    {
+      "title": "Cookie-Banner und Passwort vergessen",
+      "topic": "Technik & KI"
+    },
+    {
+      "title": "KI-Chatbots im Alltag",
+      "topic": "Technik & KI"
+    },
+    {
+      "title": "Software-Updates zur falschen Zeit",
+      "topic": "Technik & KI"
+    },
+    {
+      "title": "Termin beim Bürgeramt",
+      "topic": "Bürokratie & Verwaltung"
+    },
+    {
+      "title": "Die Steuererklärung",
+      "topic": "Bürokratie & Verwaltung"
+    },
+    {
+      "title": "Formulare in dreifacher Ausfertigung",
+      "topic": "Bürokratie & Verwaltung"
+    },
+    {
+      "title": "Mieten und Wohnungssuche",
+      "topic": "Wirtschaft & Geld"
+    },
+    {
+      "title": "Preise im Supermarkt",
+      "topic": "Wirtschaft & Geld"
+    },
+    {
+      "title": "Rente und Altersvorsorge",
+      "topic": "Wirtschaft & Geld"
+    },
+    {
+      "title": "Gute Vorsätze und das Fitnessstudio",
+      "topic": "Sport & Kultur"
+    },
+    {
+      "title": "Paketzustellung: Wir haben Sie nicht angetroffen",
+      "topic": "Konsum & Alltag"
+    },
+    {
+      "title": "Influencer und Werbung",
+      "topic": "Konsum & Alltag"
+    },
+    {
+      "title": "Die Eltern-WhatsApp-Gruppe",
+      "topic": "Konsum & Alltag"
+    },
+    {
+      "title": "Handwerker-Termin zwischen 8 und 18 Uhr",
+      "topic": "Konsum & Alltag"
+    },
+    {
+      "title": "Urlaub buchen und Flug verspätet",
+      "topic": "Konsum & Alltag"
+    }
+  ],
+  "occasions_per_topic": 2,
+  "evergreen_per_run": 5,
+  "post_days": [
+    0,
+    2,
+    4
+  ],
+  "posts_per_week": 3
 }

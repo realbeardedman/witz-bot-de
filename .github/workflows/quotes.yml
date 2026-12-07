@@ -3,10 +3,9 @@ name: Im Zweifel Goethe
 on:
   schedule:
     # GitHub unterstützt seit März 2026 eine Zeitzone je Cron; Sommer-/Winterzeit übernimmt GitHub.
-    # schedule_plan.py entscheidet, welches der beiden Fenster heute dran ist.
-    - cron: "17 7 * * *"    # 07:17 Uhr Berlin
-      timezone: Europe/Berlin
-    - cron: "17 19 * * *"   # 19:17 Uhr Berlin
+    # Täglicher Versuch; schedule_plan.py lässt nur 3 Beiträge pro Woche zu (Mo/Mi/Fr, Nachholen am Folgetag).
+    # GitHub startet geplante Läufe oft 1–2 Stunden später, der Post erscheint also eher gegen 18:30–19:30 Uhr.
+    - cron: "17 17 * * *"   # 17:17 Uhr Berlin
       timezone: Europe/Berlin
     - cron: "17 11 * * 0"   # sonntags 11:17 Uhr Berlin: Wochen-Karussell (Zitatkarten)
       timezone: Europe/Berlin

@@ -35,6 +35,8 @@ import feedparser
 import requests
 from PIL import Image, ImageDraw, ImageFont
 
+import joke_engine
+
 ROOT = Path(__file__).resolve().parent
 CFG = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
 STATE_FILE = ROOT / "state" / "posted.json"
@@ -48,13 +50,13 @@ MEDIA = ROOT / "media"
 LANG = CFG.get("language", "de")
 TEXTS = {
     "de": {
-        "label": "NEWS DES TAGES", "source": "Quelle", "loading": "Wer hat's gesagt?", "send": "Schick das",
+        "label": "NEWS DES TAGES", "source": "Quelle", "theme": "Thema", "loading": "Wer hat's gesagt?", "send": "Schick das",
         "quote_note": "Satire. Das Zitat ist frei erfunden – im Zweifel war es Goethe.",
         "default_send": "jemandem, der heute ein Lachen braucht", "default_question": "Wie seht ihr das?",
         "weekly_label": "ZITATE DER WOCHE", "weekly_title": "Die {n} besten falschen Zitate der Woche",
         "weekly_sub": "Aus den Nachrichten dieser Woche, von Platz {n} bis 1", "swipe": "Wisch nach links  →",
         "rank": "PLATZ {rank}", "end_label": "UND JETZT DU", "end_title": "Welcher war dein Favorit?",
-        "end_sub": "Schreib die Nummer in die Kommentare.", "follow": "Folge {handle} für jeden Tag ein falsches Zitat",
+        "end_sub": "Schreib die Nummer in die Kommentare.", "follow": "Folge {handle} für mehr falsche Zitate",
         "weekly_caption": "Die {n} besten falschen Zitate dieser Woche, von Platz {n} bis 1.\n\n"
                           "Welcher ist dein Favorit? Schreib die Nummer in die Kommentare.\n"
                           "📩 Schick das jemandem, der diese Woche ein Lachen verdient hat.",
@@ -63,20 +65,20 @@ TEXTS = {
         "card_headline": "ZUR SCHLAGZEILE", "card_week_label": "DIE WOCHE",
         "card_week_title": "Falsch zitiert.", "card_week_sub": "{n} erfundene Zitate zu echten Nachrichten. {period}",
         "card_end_title": "Welches war dein Favorit?",
-        "card_end_sub": "Schreib die Nummer in die Kommentare. Jeden Tag ein neues falsches Zitat: {handle}",
+        "card_end_sub": "Schreib die Nummer in die Kommentare. Mehr falsche Zitate: {handle}",
         "card_caption": "Die Woche in falschen Zitaten.\n\nDie echten Schlagzeilen dazu:\n{lines}\n\n"
                         "Welches war dein Favorit? Schreib die Nummer in die Kommentare.\n"
                         "📩 Schick das jemandem, der diese Woche zu viel geglaubt hat.\n\n"
                         "Satire. Alle Zitate sind frei erfunden – im Zweifel war es Goethe.",
     },
     "en": {
-        "label": "TODAY'S HEADLINE", "source": "Source", "loading": "Who said it?", "send": "Send this to",
+        "label": "TODAY'S HEADLINE", "source": "Source", "theme": "Theme", "loading": "Who said it?", "send": "Send this to",
         "quote_note": "(Quote misattributed on purpose. Obviously.)",
         "default_send": "someone who needs a laugh today", "default_question": "Agree or disagree?",
         "weekly_label": "QUOTES OF THE WEEK", "weekly_title": "The {n} best misattributed quotes of the week",
         "weekly_sub": "From this week's headlines, counting down from #{n} to #1", "swipe": "Swipe left  →",
         "rank": "NUMBER {rank}", "end_label": "YOUR TURN", "end_title": "Which one was your favorite?",
-        "end_sub": "Drop the number in the comments.", "follow": "Follow {handle} for one misattributed quote a day",
+        "end_sub": "Drop the number in the comments.", "follow": "Follow {handle} for more misattributed quotes",
         "weekly_caption": "The {n} best misattributed quotes of the week, counting down from #{n} to #1.\n\n"
                           "Which one's your favorite? Drop the number in the comments.\n"
                           "📩 Send this to someone who earned a laugh this week.",
@@ -121,7 +123,7 @@ def clean(text):
 
 def lower_first(text):
     """'Someone who …' -> 'someone who …' (steht mitten im Satz 'Send this to …')."""
-    first = text.split(" ", 1)[0]
+    first = text.split(" ", 1)[0].rstrip(",;:")
     return text[:1].lower() + text[1:] if first in ("Someone", "Your", "Jemandem", "Deinem", "Deiner", "Deine") else text
 
 
@@ -550,7 +552,8 @@ def layout(c, scale=1.0):
     base.paste(head, (LEFT, head_y), head)
     y = head_y + head.height + 14
     src = font(FONT_SEMI, 30)
-    d.text((LEFT + 4, y), f"{T_['source']}: {c['source']}", font=src, fill=D["muted"])
+    src_text = f"{T_['source']}: {c['source']}" if c.get("source") else T_["theme"]
+    d.text((LEFT + 4, y), src_text, font=src, fill=D["muted"])
     y_main = y + lh(src) + 56
 
     # Szene 1: Hook groß und mittig
@@ -757,7 +760,7 @@ def card_quote(number, j, scale=1.0):
     hf = font(FONT_SEMI, 34)
     hl = wrap(j["headline"], hf, TEXT_W)[:3]
     lf = font(FONT_SEMI, 28)
-    src = f"{T_['source']}: {j.get('source', '')}"
+    src = f"{T_['source']}: {j['source']}" if j.get("source") else T_["theme"]
     head_h = lh(lf) + 14 + lh(hf) * len(hl) + 12 + lh(lf)
     head_top = SH - 150 - head_h
     d.line((CX, head_top - 40, SW - CX, head_top - 40), fill=C["line"], width=3)
@@ -814,7 +817,7 @@ def caption(c, topic):
             tags.append(tag)
     parts = [
         c["teaser"],
-        f"📰 {c['headline']} ({c['source']})",
+        f"📰 {c['headline']} ({c['source']})" if c.get("source") else "",
         f"{c['comment_question']}\n📩 {T_['send']} {c['send_to']}",
         T_["quote_note"],
     ]
@@ -863,99 +866,103 @@ def duplicate(final, history):
     return None
 
 
-def build_joke(topic, fmt, seen, recent):
-    candidates = fetch_candidates(topic, seen)
-    if not candidates:
-        print(f"{topic['name']}: keine passenden Schlagzeilen.")
+def occasions(seen, history, day=None):
+    """Anlässe für die Witz-Pipeline: je Themenfeld die frischesten Schlagzeilen plus einige Alltagsthemen."""
+    day = day or dt.date.today()
+    out = []
+    for topic in CFG["topics"]:
+        for art in fetch_candidates(topic, seen)[: int(CFG.get("occasions_per_topic", 2))]:
+            out.append({"kind": "news", "title": clean(art["title"]), "source": clean(art["source"]),
+                        "link": art["link"], "topic": topic["name"]})
+    recent_themes = {p.get("headline") for p in history[-10:] if not p.get("source")}
+    themes = [t for t in CFG.get("evergreen", []) if t["title"] not in recent_themes]
+    random.Random(day.toordinal()).shuffle(themes)
+    for t in themes[: int(CFG.get("evergreen_per_run", 5))]:
+        out.append({"kind": "theme", "title": t["title"], "source": "", "link": "", "topic": t["topic"]})
+    return out
+
+
+def make_joke(history, seen):
+    """Neue Pipeline (joke_engine): viele Kandidaten, Überraschungstest, Auflösungstest, strenge Note."""
+    occ = occasions(seen, history)
+    if not occ:
+        print("Keine Anlässe gefunden.")
         return None
-    article, result = write_joke(topic, fmt, candidates, recent)
-    if not article or not valid(result["final"]):
-        if not article:
-            print(f"{topic['name']} / {fmt['name']}: keine Schlagzeile ausgewählt.")
-            return None
-        f = result["final"]
-        print(f"{topic['name']} / {fmt['name']}: verworfen, beste Note {f.get('score')} "
-              f"(alle: {f.get('scores')}) – {f.get('reason', '')}\n"
-              f"   Schlagzeile: {article['title']}\n   Bester Versuch: {f.get('setup')} / {f.get('punchline')}")
+    pick, extras = joke_engine.generate(occ, history, LANG, llm, int(CFG.get("min_score", 8)), blocked)
+    if not pick:
+        print("Kein Kandidat hat alle Prüfungen bestanden.")
         return None
-    if USED_FALLBACK and LANG == "de":
-        ok, score, why = strict_review(article, result["final"])
-        f = result["final"]
-        print(f"Zweitprüfung (Ausweichmodell): {score}/10 – {why}")
-        if not ok:
-            print(f"{topic['name']} / {fmt['name']}: verworfen nach Zweitprüfung.\n"
-                  f"   Versuch: {f.get('setup')} / {f.get('punchline')}")
-            return None
-        result["final"]["review_score"] = score
-    dup = duplicate(result["final"], load_state())
-    if dup:
-        print(f"{topic['name']} / {fmt['name']}: verworfen ({dup}).")
+    if USED_FALLBACK and pick["funny"] < int(CFG.get("fallback_min_score", 9)):
+        print(f"Ausweichmodell im Einsatz und Note nur {pick['funny']}/10 – kein Post.")
         return None
-    f, d = result["final"], result["draft"]
+    o = pick["occasion_data"]
+    topic = next((t for t in CFG["topics"] if t["name"] == o["topic"]), CFG["topics"][0])
     c = {
         "date": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d-%H%M"),
-        "topic": topic["name"],
-        "format": fmt["name"],
-        "headline": clean(article["title"]),
-        "source": clean(article["source"]),
-        "link": article["link"],
-        "hook": clean(f["hook"]),
-        "setup": quoted(clean(f["setup"])),
-        "punchline": f"{'–' if LANG == 'de' else '—'} {clean(f['punchline']).lstrip('—–- ')}",
-        "send_to": send_target(f.get("send_to"), d.get("send_to")),
-        "comment_question": clean(d.get("comment_question") or T_["default_question"]),
-        "teaser": clean(d.get("teaser") or f["hook"]),
-        "score": f.get("score"),
-        "scores": f.get("scores"),
-        "editor_note": f.get("reason", ""),
-        "alternatives": {"hooks": d.get("hooks", []), "quotes": d.get("quotes", [])},
+        "topic": o["topic"],
+        "format": "Anlass" if o["kind"] == "theme" else "Schlagzeile",
+        "headline": o["title"],
+        "source": o["source"],
+        "link": o["link"],
+        "hook": clean(extras.get("hook") or pick["hook"] or T_["loading"]),
+        "setup": quoted(pick["quote"]),
+        "punchline": f"{'–' if LANG == 'de' else '—'} {pick['speaker']}",
+        "send_to": send_target(extras.get("send_to")),
+        "comment_question": clean(extras.get("comment_question") or T_["default_question"]),
+        "teaser": clean(extras.get("teaser") or extras.get("hook") or pick["hook"]),
+        "score": pick["funny"],
+        "editor_note": pick.get("judge_fact") or pick.get("fact", ""),
+        "guesses": pick.get("guesses", []),
+        "fallback": USED_FALLBACK,
     }
+    if joke_engine.leaks(pick["speaker"], c["hook"], LANG) or joke_engine.leaks(pick["speaker"], c["teaser"], LANG):
+        c["hook"] = c["teaser"] = pick["hook"] if not joke_engine.leaks(pick["speaker"], pick["hook"], LANG) \
+            else T_["loading"]
     c["caption"] = caption(c, topic)
     return c
 
 
 def show(c):
     print(f"\nSchlagzeile: {c['headline']}\nHook:   {c['hook']}\nSetup:  {c['setup']}\n"
-          f"Pointe: {c['punchline']}\nNote:   {c['score']}/10\nLänge:  {c.get('duration')} s\n\n{c['caption']}\n")
+          f"Pointe: {c['punchline']}\nNote:   {c['score']}/10\nWarum:  {c.get('editor_note', '')}\n"
+          f"Erraten wurde: {', '.join(c.get('guesses', []))}\nLänge:  {c.get('duration')} s\n\n{c['caption']}\n")
 
 
 def prepare():
     OUT.mkdir(exist_ok=True)
     for f in (PENDING_FILE, VIDEO_FILE, PREVIEW_FILE):
         f.unlink(missing_ok=True)
-    seen, recent = seen_and_recent(load_state())
-    topics, formats = CFG["topics"], CFG["formats"]
-    day = dt.date.today().toordinal()
-    fmt = formats[day % len(formats)]
-    for offset in range(len(topics)):
-        c = build_joke(topics[(day + offset) % len(topics)], fmt, seen, recent)
-        if c:
-            c["duration"] = round(render(c), 2)
-            save_json(PENDING_FILE, c)
-            show(c)
-            return
-    print("Heute kein Witz, der die Prüfung besteht. Es wird nichts gepostet.")
+    history = load_state()
+    seen, _ = seen_and_recent(history)
+    c = make_joke(history, seen)
+    if not c:
+        print("Heute kein Witz, der die Prüfung besteht. Es wird nichts gepostet.")
+        return
+    c["duration"] = round(render(c), 2)
+    save_json(PENDING_FILE, c)
+    show(c)
 
 
 def startpaket(n=6):
-    """Erzeugt bis zu n Reels mit wechselnden Themen und Formaten in queue/."""
+    """Erzeugt bis zu n Reels in queue/ (jeweils eigener Pipeline-Durchlauf)."""
     QUEUE.mkdir(exist_ok=True)
     OUT.mkdir(exist_ok=True)
     queued = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(QUEUE.glob("*.json"))]
-    seen, recent = seen_and_recent(load_state() + queued)
-    topics, formats = CFG["topics"], CFG["formats"]
+    history = load_state() + queued
+    seen, _ = seen_and_recent(history)
     made = 0
-    for i in range(len(topics) * len(formats)):
+    for _ in range(n * 2):
         if made >= n:
             break
-        c = build_joke(topics[i % len(topics)], formats[i % len(formats)], seen, recent)
+        c = make_joke(history, seen)
         if not c:
             continue
         stem = f"{c['date']}-{len(queued) + made + 1:02d}"
         c["duration"] = round(render(c, QUEUE / f"{stem}.mp4", OUT / f"{stem}.jpg"), 2)
         save_json(QUEUE / f"{stem}.json", c)
-        seen |= {c["link"], c["headline"].lower()}
-        recent.append(c["punchline"])
+        history.append(c)
+        if c.get("link"):
+            seen |= {c["link"], c["headline"].lower()}
         made += 1
         print(f"--- Startpaket {made}/{n}: {stem}")
         show(c)
@@ -1215,7 +1222,8 @@ def weekly(dry=False):
 
     tags = " ".join(CFG.get("weekly_hashtags", CFG["always_hashtags"])[:5])
     if CFG.get("weekly_style") == "cards":
-        lines = "\n".join(f"{k:03d} {p['headline']} ({p.get('source', '')})" for k, p in zip(nums, top))
+        lines = "\n".join(f"{k:03d} {p['headline']}" + (f" ({p['source']})" if p.get("source") else "")
+                          for k, p in zip(nums, top))
         cap = f"{T_['card_caption'].format(lines=lines)}\n\n{tags}"[:2200]
     else:
         cap = f"{T_['weekly_caption'].format(n=n)}\n\n{tags}"

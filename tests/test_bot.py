@@ -58,27 +58,38 @@ class BotTests(unittest.TestCase):
         self.assertFalse(bot.blocked("Neuer Prozessor vorgestellt"))
         self.assertFalse(bot.blocked("Brandenburg digitalisiert Ämter"))
 
+    def run_engine(self, funny=9):
+        def llm(system, user):
+            if "Witze" in system:
+                return {"candidates": [{"occasion": 1, "quote": "Bitte ziehen Sie eine Nummer und warten Sie.",
+                                        "speaker": "Methusalem", "fact": "wurde 969 Jahre alt",
+                                        "hook": "Rate mal, wer das gesagt hat"}]}
+            if "spontan" in system:
+                return {"guesses": [{"n": 1, "names": ["Kafka", "Beamter", "Goethe"]}]}
+            return {"ratings": [{"n": 1, "fact": "969 Jahre", "known": True, "twist": True, "spoiler": False,
+                                 "safe": True, "funny": funny}], "best": 1, "hook": "Rate mal, wer das gesagt hat",
+                    "send_to": "Jemandem, der Formulare liebt", "comment_question": "Ja oder nein?",
+                    "teaser": "Endlich sagt es mal einer."}
+        with mock.patch.object(bot, "llm", llm), \
+             mock.patch.object(bot.feedparser, "parse", fake_feed(["Bürgeramt: Wartezeit steigt auf zwölf Wochen"])), \
+             mock.patch.dict(bot.CFG, {"evergreen": [], "topics": bot.CFG["topics"][2:3]}):
+            return bot.make_joke([], set())
+
     def test_german_quote_marks_and_dash(self):
-        with mock.patch.object(bot, "llm", fake_llm(FINAL)), \
-             mock.patch.object(bot.feedparser, "parse", fake_feed(["Bürgeramt: Wartezeit steigt auf zwölf Wochen"])):
-            c = bot.build_joke(bot.CFG["topics"][2], bot.CFG["formats"][0], set(), [])
+        c = self.run_engine()
         self.assertEqual(c["setup"], "„Bitte ziehen Sie eine Nummer und warten Sie.“")
-        self.assertEqual(c["punchline"], "– Sisyphos, am Bürgeramt")
+        self.assertEqual(c["punchline"], "– Methusalem")
         self.assertTrue(c["send_to"].startswith("jemandem"))
+        self.assertEqual(c["source"], "Tagesschau")
 
     def test_caption_has_satire_note_and_max_five_hashtags(self):
-        with mock.patch.object(bot, "llm", fake_llm(FINAL)), \
-             mock.patch.object(bot.feedparser, "parse", fake_feed(["Bürgeramt: Wartezeit steigt auf zwölf Wochen"])):
-            c = bot.build_joke(bot.CFG["topics"][2], bot.CFG["formats"][0], set(), [])
+        c = self.run_engine()
         self.assertIn("Satire.", c["caption"])
         self.assertLessEqual(c["caption"].split("\n")[-1].count("#"), 5)
-        self.assertNotIn("Sisyphos", c["caption"].split("\n")[0])  # Teaser verrät den Urheber nicht
+        self.assertNotIn("Methusalem", c["caption"].split("\n")[0])  # Teaser verrät den Urheber nicht
 
     def test_low_score_is_rejected(self):
-        weak = dict(FINAL, score=7, ok=True)
-        with mock.patch.object(bot, "llm", fake_llm(weak)), \
-             mock.patch.object(bot.feedparser, "parse", fake_feed(["Bürgeramt: Wartezeit steigt auf zwölf Wochen"])):
-            self.assertIsNone(bot.build_joke(bot.CFG["topics"][2], bot.CFG["formats"][0], set(), []))
+        self.assertIsNone(self.run_engine(funny=7))
 
     def test_too_long_speaker_is_rejected(self):
         long_speaker = dict(FINAL, speaker="Johann Wolfgang von Goethe an einem verregneten Dienstag in Weimar beim Frühstück")

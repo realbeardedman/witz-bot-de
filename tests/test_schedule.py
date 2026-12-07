@@ -62,5 +62,45 @@ class WeeklyScheduleTests(unittest.TestCase):
         self.assertTrue(sp.decide("17 19 * * *", evening, self.CFG, state)[0])
 
 
+class WeeklyRhythmTests(unittest.TestCase):
+    CFG = {"posting_mode": "weekly", "post_days": [0, 2, 4], "posts_per_week": 3, "weekly_slot": 11}
+    CRON = "17 17 * * *"
+
+    @staticmethod
+    def at(day):   # 16:30 UTC = 17:30 Berlin (Winterzeit)
+        return dt.datetime(2026, 12, day, 16, 30, tzinfo=dt.timezone.utc)
+
+    @staticmethod
+    def reel(day):
+        return {"kind": "reel", "posted": f"2026-12-{day:02d}T16:30+00:00"}
+
+    def ok(self, day, state):
+        return sp.decide(self.CRON, self.at(day), self.CFG, state)[0]
+
+    def test_normal_week_mon_wed_fri(self):
+        # 7.12.2026 ist ein Montag
+        self.assertTrue(self.ok(7, []))
+        self.assertFalse(self.ok(8, [self.reel(7)]))                       # Dienstag: Plan erfüllt
+        self.assertTrue(self.ok(9, [self.reel(7)]))                        # Mittwoch
+        self.assertFalse(self.ok(10, [self.reel(7), self.reel(9)]))        # Donnerstag
+        self.assertTrue(self.ok(11, [self.reel(7), self.reel(9)]))         # Freitag
+        self.assertFalse(self.ok(12, [self.reel(7), self.reel(9), self.reel(11)]))  # Samstag: Woche voll
+
+    def test_catch_up_next_day_but_never_two_days_in_a_row(self):
+        self.assertTrue(self.ok(8, []))                                    # Montag ausgefallen -> Dienstag
+        self.assertFalse(self.ok(9, [self.reel(8)]))                       # Mittwoch: gestern gepostet
+        self.assertTrue(self.ok(10, [self.reel(8)]))                       # Donnerstag holt nach
+        self.assertFalse(self.ok(11, [self.reel(8), self.reel(10)]))       # Freitag: gestern gepostet
+        self.assertTrue(self.ok(12, [self.reel(8), self.reel(10)]))        # Samstag holt nach
+
+    def test_never_twice_a_day_and_reserved_counts(self):
+        reserved = dict(self.reel(7), status="reserved")
+        self.assertFalse(self.ok(7, [reserved]))
+
+    def test_weekly_carousel_unaffected(self):
+        sunday = dt.datetime(2026, 12, 13, 10, 20, tzinfo=dt.timezone.utc)
+        self.assertTrue(sp.decide("17 11 * * 0", sunday, self.CFG, [self.reel(12)])[0])
+
+
 if __name__ == "__main__":
     unittest.main()

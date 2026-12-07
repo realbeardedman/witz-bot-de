@@ -2,9 +2,12 @@
 """Entscheidet bei geplanten Läufen, ob jetzt gepostet wird.
 
 Die Crons im Workflow stehen mit "timezone: Europe/Berlin" (von GitHub seit März 2026 unterstützt),
-die Stunde im Cron ist also bereits Berliner Zeit. Dieses Skript ordnet den Cron einem Zeitfenster zu,
-wählt im Modus "test" täglich abwechselnd Morgen oder Abend und verhindert mehr als einen Beitrag
-(auch einen reservierten) pro Berliner Kalendertag.
+die Stunde im Cron ist also bereits Berliner Zeit.
+
+Modus "weekly" (Standard): täglicher Cron, aber höchstens posts_per_week Beiträge je Kalenderwoche.
+Zieltage sind post_days (0 = Montag). Scheitert ein Zieltag (kein Witz gut genug), holt der nächste Tag
+nach. Nie an zwei Tagen hintereinander, nie zweimal am selben Tag.
+Modi "morning"/"evening"/"test": alte Logik mit zwei Fenstern pro Tag.
 
 Aufruf im Workflow:  python schedule_plan.py   -> schreibt run=true|false nach $GITHUB_OUTPUT
 Nur Standardbibliothek, damit der Schritt vor der Installation laufen kann.
@@ -50,6 +53,35 @@ def posted_on(state, day, kind="reel"):
     return False
 
 
+def reel_days(state):
+    """Berliner Kalendertage mit Reel (auch reservierte), als Liste (ein Eintrag je Beitrag)."""
+    days = []
+    for entry in state:
+        if entry.get("kind", "reel") != "reel" or not entry.get("posted"):
+            continue
+        days.append(dt.datetime.fromisoformat(entry["posted"]).astimezone(BERLIN).date())
+    return days
+
+
+def weekly_due(day, cfg, state):
+    """(ja/nein, Begründung) für den Wochenrhythmus."""
+    post_days = cfg.get("post_days", [0, 2, 4])
+    per_week = int(cfg.get("posts_per_week", len(post_days)))
+    days = reel_days(state)
+    week_start = day - dt.timedelta(days=day.weekday())
+    this_week = sum(1 for d in days if week_start <= d <= day)
+    if day in days:
+        return False, f"am {day:%d.%m.%Y} wurde bereits gepostet"
+    if this_week >= per_week:
+        return False, f"diese Woche schon {this_week} Beiträge"
+    if day - dt.timedelta(days=1) in days:
+        return False, "gestern wurde gepostet (Abstand halten)"
+    due = sum(1 for d in post_days if d <= day.weekday())
+    if this_week >= due:
+        return False, f"Plan erfüllt ({this_week} von {due} bis heute)"
+    return True, f"Beitrag {this_week + 1} von {per_week} in dieser Woche"
+
+
 def decide(schedule, now, cfg, state):
     """Gibt (ja/nein, Begründung) zurück."""
     if not schedule:
@@ -62,10 +94,13 @@ def decide(schedule, now, cfg, state):
         if posted_on(state, day, kind="carousel"):
             return False, f"am {day:%d.%m.%Y} gab es bereits ein Wochen-Karussell"
         return True, f"Wochen-Karussell am {day:%d.%m.%Y}"
+    mode = cfg.get("posting_mode", "weekly")
+    if mode == "weekly":
+        return weekly_due(day, cfg, state)
     slot = scheduled_slot(schedule, cfg.get("slots", {"morning": 7, "evening": 19}))
     if slot is None:
         return False, f"Cron '{schedule}' gehört zu keinem Zeitfenster"
-    wanted = wanted_slot(day, cfg.get("posting_mode", "test"))
+    wanted = wanted_slot(day, mode)
     if slot != wanted:
         return False, f"heute ist das Zeitfenster '{wanted}' dran, nicht '{slot}'"
     if posted_on(state, day):
