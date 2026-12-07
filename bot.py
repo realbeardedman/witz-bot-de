@@ -140,6 +140,8 @@ def words(text):
 # ---------------------------------------------------------------- Textmodell
 
 def parse_json(text):
+    if text is None:
+        raise ValueError("leere Antwort")
     if isinstance(text, dict):
         return text
     decoder = json.JSONDecoder()
@@ -224,7 +226,7 @@ def gemini_round(key, system, user):
                         "generationConfig": {"temperature": 1.0, "responseMimeType": "application/json",
                                              "maxOutputTokens": 8192},
                     },
-                    timeout=60,
+                    timeout=240,
                 )
                 if r.status_code == 200:
                     result = parse_json(gemini_text(r.json()))
@@ -235,6 +237,8 @@ def gemini_round(key, system, user):
                     break                       # z. B. 404: Modell nicht verfügbar, nächstes probieren
             except (requests.RequestException, ValueError, KeyError, IndexError) as exc:
                 last = f"{model}: {exc}"
+                if isinstance(exc, requests.Timeout):
+                    break                       # Zeitüberschreitung: nicht noch einmal 4 Minuten warten
             time.sleep(10)
         print(f"Gemini-Modell nicht nutzbar ({' '.join(last.split())[:160]}), versuche das nächste.")
     return None
@@ -249,7 +253,7 @@ def cf_run(model, system, user):
             headers={"Authorization": f"Bearer {env('CF_API_TOKEN')}"},
             json={
                 "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-                "max_tokens": 4000,
+                "max_tokens": 12000,
                 "temperature": 0.9,
             },
             timeout=240,
@@ -259,7 +263,7 @@ def cf_run(model, system, user):
             print(f"(Textmodell: {model})")
             return result, None
         return None, f"{model}: HTTP {r.status_code} {r.text[:300]}"
-    except (requests.RequestException, ValueError, KeyError, IndexError) as exc:
+    except (requests.RequestException, ValueError, KeyError, IndexError, TypeError) as exc:
         return None, f"{model}: {exc}"
 
 
