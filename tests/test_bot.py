@@ -1,3 +1,4 @@
+import datetime as dt
 import json
 import os
 import sys
@@ -271,3 +272,29 @@ class LearningTests(unittest.TestCase):
 
     def test_panel_has_three_judges(self):
         self.assertEqual(len(bot.judge_panel()), 3)
+
+
+class LatenessGateTest(unittest.TestCase):
+    def test_late_github_cron_is_skipped_only_when_limit_set(self):
+        import schedule_plan as sp
+        now = dt.datetime(2026, 12, 15, 5, 0, tzinfo=dt.timezone.utc)    # 06:00 Berlin, cron was 17:17 the day before
+        cfg = {"max_delay_hours": 3}
+        self.assertTrue(sp.too_late("17 17 * * *", now, cfg, "schedule"))
+        self.assertIsNone(sp.too_late("17 17 * * *", now, cfg, "workflow_dispatch"))
+        self.assertIsNone(sp.too_late("17 17 * * *", now, {}, "schedule"))
+        on_time = dt.datetime(2026, 12, 15, 16, 40, tzinfo=dt.timezone.utc)   # 17:40 Berlin
+        self.assertIsNone(sp.too_late("17 17 * * *", on_time, cfg, "schedule"))
+
+
+class GoetheGagFilterTest(unittest.TestCase):
+    def test_goethe_may_appear_twice_in_batch(self):
+        import joke_engine as je
+        occ = [{"title": "Bahn", "kind": "theme", "lang": "de"}]
+        cands = [{"occasion": 1, "quote": "Wir bitten um etwas Geduld.", "speaker": "Johann Wolfgang von Goethe",
+                  "hook": "Wer hat's gesagt?", "fact": "Faust und Farbenlehre"},
+                 {"occasion": 1, "quote": "Hier wird nichts mehr verlängert.", "speaker": "Johann Wolfgang von Goethe",
+                  "hook": "Wer hat's gesagt?", "fact": "Faust und Farbenlehre"}]
+        keep, dropped = je.mechanical(cands, occ, [], "de", exempt={"goethe"})
+        self.assertEqual(len(keep), 2, dropped)
+        keep, dropped = je.mechanical(cands, occ, [], "de")
+        self.assertEqual(len(keep), 1)

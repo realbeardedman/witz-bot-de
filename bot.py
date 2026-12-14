@@ -491,7 +491,7 @@ def write_joke(topic, fmt, candidates, recent):
 
 
 def valid(final):
-    if not final.get("ok") or int(final.get("score") or 0) < int(CFG.get("min_score", 8)):
+    if not final.get("ok") or int(final.get("score") or 0) < float(CFG.get("min_score", 8)):
         return False
     hook, setup, punch = clean(final.get("hook")), clean(final.get("setup")), clean(final.get("punchline"))
     if not hook or not setup or not punch:
@@ -1004,7 +1004,7 @@ def make_joke(history, seen):
     hint, prefer = running_gag(history)
     gag_tokens = set((CFG.get("running_gag") or {}).get("tokens", []))
     pick, extras = joke_engine.generate(
-        occ, history, LANG, llm, int(CFG.get("min_score", 8)), blocked,
+        occ, history, LANG, llm, float(CFG.get("min_score", 8)), blocked,
         judges=judge_panel(), examples=performance_examples(history), hint=hint, prefer=prefer,
         exempt=gag_tokens, overused=set(CFG.get("overused_speakers", [])))
     if not pick:

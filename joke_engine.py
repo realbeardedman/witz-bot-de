@@ -312,7 +312,7 @@ def mechanical(cands, occasions, history, lang, blocked=lambda t: False, recent_
             reason = "Urheber ohne erkennbaren Namen"
         elif leaks(speaker, quote, lang):
             reason = "Zitat nennt den Urheber"
-        elif lang == "de" and spoils(speaker, item["fact"], quote, lang):
+        elif lang == "de" and not (tokens & set(exempt)) and spoils(speaker, item["fact"], quote, lang):
             # nur deutsch: Substantive sind großgeschrieben und damit zuverlässig erkennbar; englisch übernimmt
             # das der Ratetest und die Redaktion (Flag "spoiler")
             reason = "Zitat verrät die Geschichte"
@@ -324,7 +324,7 @@ def mechanical(cands, occasions, history, lang, blocked=lambda t: False, recent_
             reason = "Urheber kam kürzlich vor"
         elif tokens & worn:
             reason = "abgenutzter Urheber"
-        elif tokens & seen_speakers:
+        elif tokens & seen_speakers and not (tokens & set(exempt)):   # Running Gag darf mehrfach antreten
             reason = "Urheber doppelt im Stapel"
         elif any(blocked(t) for t in (quote, speaker, hook)):
             reason = "Sperrwort"
