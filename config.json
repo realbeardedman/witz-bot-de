@@ -312,5 +312,5 @@
     "every": 6,
     "hint": "Running Gag des Kanals: Schreibe heute zusätzlich 3 bis 4 Kandidaten mit Johann Wolfgang von Goethe als Urheber – aber nur, wenn ein Satz wirklich durch Goethes Leben oder Werk (Faust, Zauberlehrling, Werther, Erlkönig, Weimar, Italienreise, Farbenlehre, \"Mehr Licht!\") eine zweite Bedeutung bekommt. Urheber dann einfach \"Johann Wolfgang von Goethe\"."
   },
-  "max_delay_hours": null
+  "max_delay_hours": 3
 }
