@@ -116,4 +116,4 @@ jobs:
         run: |
           git add -A
           git diff --cached --quiet || git commit -m "Im Zweifel Goethe: ${MODUS} $(date -u +%F)"
-          git pull --rebase -q && git push
+          git pull --rebase --autostash -q && git push
