@@ -232,5 +232,20 @@
     "status": "published",
     "posted": "2026-12-16T16:23+00:00",
     "media_id": "17901695103614545"
+  },
+  {
+    "date": "2026-12-18-1632",
+    "topic": "Bürokratie & Verwaltung",
+    "format": "Anlass",
+    "headline": "Termin beim Bürgeramt",
+    "source": "",
+    "link": "",
+    "hook": "Das Bürgeramt in einem einzigen Satz.",
+    "setup": "„Kommen Sie am besten morgen noch einmal wieder.“",
+    "punchline": "– Franz Kafka",
+    "score": 8.3,
+    "kind": "reel",
+    "status": "reserved",
+    "posted": "2026-12-18T16:32+00:00"
   }
 ]
